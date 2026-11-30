@@ -4,15 +4,21 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   addCard,
   createLesson,
+  deleteCard,
   deleteLesson,
   getCourse,
+  listCards,
   listLessons,
   renameLesson,
+  updateCard,
 } from '../api/data';
 import { askTitle, Buckets, confirmDelete, ErrorLine, Progress } from '../components/ui';
 import { languageName } from '../lib/languages';
-import type { Course, CourseStats, Lesson, LessonStats } from '../lib/types';
+import { playOrSpeak } from '../lib/speech';
+import { withArticle } from '../lib/text';
+import type { Card, Course, CourseStats, Lesson, LessonStats } from '../lib/types';
 import { validateTitle } from '../lib/validation';
+import { plural } from './Profile';
 
 type CourseFull = Course & { stats: CourseStats };
 type LessonRow = Lesson & { stats: LessonStats };
@@ -22,14 +28,25 @@ export default function CoursePage() {
   const navigate = useNavigate();
   const [course, setCourse] = useState<CourseFull | null>(null);
   const [lessons, setLessons] = useState<LessonRow[]>([]);
+  const [cards, setCards] = useState<Card[]>([]);
+  const [open, setOpen] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<'none' | 'card' | 'lesson'>('none');
 
+  const toggle = (key: string) =>
+    setOpen((s) => {
+      const n = new Set(s);
+      if (n.has(key)) n.delete(key);
+      else n.add(key);
+      return n;
+    });
+
   const load = useCallback(async () => {
     try {
-      const [c, l] = await Promise.all([getCourse(id), listLessons(id)]);
+      const [c, l, k] = await Promise.all([getCourse(id), listLessons(id), listCards(id)]);
       setCourse(c);
       setLessons(l);
+      setCards(k);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -74,7 +91,7 @@ export default function CoursePage() {
               ? `${languageName(course.target_lang)} → ${languageName(course.native_lang)}`
               : 'Термины и определения'}
             {' · '}
-            {course.stats.total} карточек
+            {course.stats.total} {plural(course.stats.total, 'карточка', 'карточки', 'карточек')}
           </p>
         </div>
         <button className="primary" disabled={course.stats.due === 0} onClick={() => navigate(`/review?course=${course.id}`)}>
@@ -121,23 +138,48 @@ export default function CoursePage() {
         <h2>Уроки</h2>
         <button className="ghost" onClick={() => setPanel(panel === 'lesson' ? 'none' : 'lesson')}>+ Урок</button>
       </div>
-      {lessons.length === 0 && <p className="muted">Уроков пока нет. Карточки можно добавлять и без урока.</p>}
+      {lessons.length === 0 && cards.length === 0 && (
+        <p className="muted">Уроков пока нет. Карточки можно добавлять и без урока.</p>
+      )}
       <ul className="list">
         {lessons.map((l) => (
-          <li key={l.id} className="card row">
-            <div className="row-main">
-              <span className="row-title">{l.title}</span>
-              <div className="muted small">
-                {l.stats.total} слов · выучено {l.stats.learned}
+          <li key={l.id} className="card">
+            <div className="row">
+              <button className="row-main row-toggle" onClick={() => toggle(l.id)} aria-expanded={open.has(l.id)}>
+                <span className="row-title">{open.has(l.id) ? '▾' : '▸'} {l.title}</span>
+                <span className="muted small">
+                  {l.stats.total} {plural(l.stats.total, 'слово', 'слова', 'слов')} · выучено {l.stats.learned}
+                </span>
+                <Progress value={l.stats.learned} total={l.stats.total} />
+              </button>
+              <div className="row-actions">
+                <button disabled={l.stats.total === 0} onClick={() => navigate(`/review?course=${course.id}&lesson=${l.id}`)}>
+                  Повторять
+                </button>
+                <button className="ghost" title="Переименовать" onClick={() => rename(l)}>✎</button>
+                <button className="ghost danger" title="Удалить" onClick={() => remove(l)}>✕</button>
               </div>
-              <Progress value={l.stats.learned} total={l.stats.total} />
             </div>
-            <div className="row-actions">
-              <button className="ghost" title="Переименовать" onClick={() => rename(l)}>✎</button>
-              <button className="ghost danger" title="Удалить" onClick={() => remove(l)}>✕</button>
-            </div>
+            {open.has(l.id) && (
+              <CardList cards={cards.filter((c) => c.lesson_id === l.id)} course={course} onChanged={load} onError={setError} />
+            )}
           </li>
         ))}
+        {cards.some((c) => !c.lesson_id) && (
+          <li className="card">
+            <div className="row">
+              <button className="row-main row-toggle" onClick={() => toggle('none')} aria-expanded={open.has('none')}>
+                <span className="row-title">{open.has('none') ? '▾' : '▸'} Без урока</span>
+                <span className="muted small">
+                  {cards.filter((c) => !c.lesson_id).length} {plural(cards.filter((c) => !c.lesson_id).length, 'слово', 'слова', 'слов')}
+                </span>
+              </button>
+            </div>
+            {open.has('none') && (
+              <CardList cards={cards.filter((c) => !c.lesson_id)} course={course} onChanged={load} onError={setError} />
+            )}
+          </li>
+        )}
       </ul>
     </main>
   );
@@ -256,6 +298,136 @@ function CardForm({
       <div className="form-actions">
         <button type="button" onClick={onClose}>Закрыть</button>
         <button className="primary" type="submit">Добавить</button>
+      </div>
+    </form>
+  );
+}
+
+const GRADE_LABEL = { bad: 'Плохо', mid: 'Средне', good: 'Хорошо' } as const;
+
+function CardList({
+  cards,
+  course,
+  onChanged,
+  onError,
+}: {
+  cards: Card[];
+  course: CourseFull;
+  onChanged: () => void;
+  onError: (msg: string | null) => void;
+}) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const isLanguage = course.type === 'language';
+
+  async function remove(c: Card) {
+    if (!confirmDelete(`карточку «${c.term}»`)) return;
+    await deleteCard(c.id).catch((e) => onError(e.message));
+    onChanged();
+  }
+
+  if (cards.length === 0) return <p className="muted small card-list-empty">В уроке пока нет карточек.</p>;
+
+  return (
+    <ul className="card-list">
+      {cards.map((c) =>
+        editing === c.id ? (
+          <li key={c.id}>
+            <CardEdit
+              card={c}
+              course={course}
+              onDone={() => {
+                setEditing(null);
+                onChanged();
+              }}
+              onCancel={() => setEditing(null)}
+            />
+          </li>
+        ) : (
+          <li key={c.id} className="card-item">
+            <div className="card-item-main">
+              <span className="card-term">
+                {c.article && <span className="article">{withArticle(c.article, '')}</span>}
+                {c.term}
+              </span>
+              {c.transcription && <span className="muted small"> {c.transcription}</span>}
+              <div className="card-meaning">{c.meaning}</div>
+              {c.example && <div className="muted small card-example">«{c.example}»</div>}
+            </div>
+            <div className="card-item-side">
+              <span className={`badge ${c.last_grade ? `badge-${c.last_grade}` : ''}`} title="Последняя оценка">
+                {c.learned_at ? 'Выучено' : c.last_grade ? GRADE_LABEL[c.last_grade] : 'Новая'}
+              </span>
+              <span className="muted small" title="Ступень и дата следующего показа">
+                ступень {c.stage} · {formatDue(c.due_at)}
+              </span>
+              <div className="row-actions">
+                {isLanguage && (
+                  <button className="ghost" title="Произношение" onClick={() => playOrSpeak(c.word_audio_path, c.term, course.target_lang)}>🔊</button>
+                )}
+                <button className="ghost" title="Изменить" onClick={() => setEditing(c.id)}>✎</button>
+                <button className="ghost danger" title="Удалить" onClick={() => remove(c)}>✕</button>
+              </div>
+            </div>
+          </li>
+        ),
+      )}
+    </ul>
+  );
+}
+
+function formatDue(iso: string): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const due = new Date(y, m - 1, d);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const days = Math.round((due.getTime() - today.getTime()) / 86400000);
+  if (days <= 0) return 'сегодня';
+  if (days === 1) return 'завтра';
+  return `через ${days} ${plural(days, 'день', 'дня', 'дней')}`;
+}
+
+function CardEdit({ card, course, onDone, onCancel }: { card: Card; course: CourseFull; onDone: () => void; onCancel: () => void }) {
+  const isLanguage = course.type === 'language';
+  const [term, setTerm] = useState(card.term);
+  const [meaning, setMeaning] = useState(card.meaning ?? '');
+  const [transcription, setTranscription] = useState(card.transcription ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const problem = !term.trim() ? 'Поле не может быть пустым' : !meaning.trim() ? (isLanguage ? 'Введите перевод' : 'Введите определение') : null;
+    setError(problem);
+    if (problem) return;
+    try {
+      await updateCard(card, course.type, { term, meaning, transcription });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  return (
+    <form className="form card-edit" onSubmit={submit} noValidate>
+      <div className="two-cols">
+        <label>
+          {isLanguage ? 'Слово' : 'Термин'}
+          <input value={term} onChange={(e) => setTerm(e.target.value)} autoFocus />
+        </label>
+        <label>
+          {isLanguage ? 'Перевод' : 'Определение'}
+          <input value={meaning} onChange={(e) => setMeaning(e.target.value)} />
+        </label>
+      </div>
+      {isLanguage && (
+        <label>
+          Транскрипция
+          <input value={transcription} onChange={(e) => setTranscription(e.target.value)} />
+        </label>
+      )}
+      <ErrorLine>{error}</ErrorLine>
+      <div className="form-actions">
+        <button type="button" onClick={onCancel}>Отмена</button>
+        <button className="primary" type="submit">Сохранить</button>
       </div>
     </form>
   );

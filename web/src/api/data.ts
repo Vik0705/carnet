@@ -1,8 +1,9 @@
 // Все запросы к базе. Доступ к чужим строкам закрыт правилами RLS в самой базе.
 import { supabase } from '../lib/supabase';
 import { lemmaKey, nfc } from '../lib/text';
-import type { Course, CourseStats, CourseType, Lesson, LessonStats } from '../lib/types';
+import type { Card, Course, CourseStats, CourseType, Lesson, LessonStats } from '../lib/types';
 import { EMPTY_STATS } from '../lib/types';
+import { localToday } from '../review/scheduler';
 
 function check<T>(res: { data: T | null; error: { message: string; code?: string } | null }): T {
   if (res.error) throw new DataError(res.error.message, res.error.code);
@@ -17,9 +18,16 @@ export class DataError extends Error {
 
 // ---------- Курсы ----------
 
+/** Счётчики курсов на сегодняшнюю дату пользователя. Без миграции 002 — по дате сервера. */
+async function courseStats(): Promise<CourseStats[]> {
+  const res = await supabase.rpc('course_stats_at', { p_today: localToday() });
+  if (!res.error) return res.data as CourseStats[];
+  return check(await supabase.from('course_stats').select('*')) as CourseStats[];
+}
+
 export async function listCourses(): Promise<(Course & { stats: CourseStats })[]> {
   const courses = check(await supabase.from('courses').select('*').order('created_at')) as Course[];
-  const stats = check(await supabase.from('course_stats').select('*')) as CourseStats[];
+  const stats = await courseStats();
   return courses.map((c) => ({
     ...c,
     stats: stats.find((s) => s.course_id === c.id) ?? { course_id: c.id, ...EMPTY_STATS },
@@ -28,7 +36,7 @@ export async function listCourses(): Promise<(Course & { stats: CourseStats })[]
 
 export async function getCourse(id: string): Promise<Course & { stats: CourseStats }> {
   const course = check(await supabase.from('courses').select('*').eq('id', id).single()) as Course;
-  const stats = check(await supabase.from('course_stats').select('*').eq('course_id', id).maybeSingle()) as CourseStats | null;
+  const stats = (await courseStats()).find((s) => s.course_id === id);
   return { ...course, stats: stats ?? { course_id: id, ...EMPTY_STATS } };
 }
 
@@ -111,4 +119,42 @@ export async function addCard(input: {
   const res = await supabase.from('cards').insert(row);
   if (res.error?.code === '23505') throw new DataError(DUPLICATE_CARD, '23505');
   check(res);
+}
+
+export const CARD_FIELDS =
+  'id, course_id, lesson_id, term, lemma, article, transcription, meaning, example, word_audio_path, example_audio_path, status, stage, due_at, last_grade, learned_at';
+
+/** Карточки курса для списка на Э-3. */
+export async function listCards(courseId: string): Promise<Card[]> {
+  return check(
+    await supabase.from('cards').select(CARD_FIELDS).eq('course_id', courseId).eq('status', 'active').order('created_at'),
+  ) as Card[];
+}
+
+export async function updateCard(
+  card: Card,
+  courseType: CourseType,
+  input: { term: string; meaning: string; transcription: string },
+): Promise<void> {
+  const term = nfc(input.term.trim());
+  const res = await supabase
+    .from('cards')
+    .update({
+      term,
+      lemma: courseType === 'language' ? lemmaKey(term) : null,
+      meaning: nfc(input.meaning.trim()),
+      transcription: input.transcription.trim() || null,
+      needs_translation: false,
+    })
+    .eq('id', card.id);
+  if (res.error?.code === '23505') throw new DataError(DUPLICATE_CARD, '23505');
+  check(res);
+}
+
+export async function deleteCard(id: string): Promise<void> {
+  check(await supabase.from('cards').delete().eq('id', id));
+}
+
+export async function listAllCourses(): Promise<Course[]> {
+  return check(await supabase.from('courses').select('*').order('created_at')) as Course[];
 }

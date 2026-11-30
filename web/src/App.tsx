@@ -1,21 +1,40 @@
-import { HashRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { HashRouter, Link, Navigate, NavLink, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth';
 import { isConfigured, supabase } from './lib/supabase';
 import CoursePage from './pages/Course';
 import Courses from './pages/Courses';
 import Login from './pages/Login';
-import Placeholder from './pages/Placeholder';
+import Profile from './pages/Profile';
+import Review from './pages/Review';
+import Settings from './pages/Settings';
+import { applyTheme, cachedTheme, ProfileProvider, useProfile } from './theme';
 
 // Граф экранов: Э-1 → Э-2 → Э-3; профиль, настройки и выход — с любого экрана.
 // HashRouter: адреса вида /#/course/… работают на GitHub Pages без настройки сервера.
+
+function ThemeToggle() {
+  const { profile, update } = useProfile();
+  const dark = (profile?.theme ?? cachedTheme()) === 'dark';
+  return (
+    <button
+      className="ghost theme-toggle"
+      title={dark ? 'Светлая тема' : 'Тёмная тема'}
+      aria-label={dark ? 'Включить светлую тему' : 'Включить тёмную тему'}
+      onClick={() => update({ theme: dark ? 'light' : 'dark' })}
+    >
+      {dark ? '☀' : '☾'}
+    </button>
+  );
+}
 
 function NavBar() {
   return (
     <header className="nav">
       <Link to="/" className="brand">Carnet</Link>
       <nav>
-        <Link to="/profile">Профиль</Link>
-        <Link to="/settings">Настройки</Link>
+        <NavLink to="/profile">Профиль</NavLink>
+        <NavLink to="/settings">Настройки</NavLink>
+        <ThemeToggle />
         <button className="link" onClick={() => supabase.auth.signOut()}>Выход</button>
       </nav>
     </header>
@@ -27,17 +46,17 @@ function Shell() {
   if (loading) return <p className="muted center">Загрузка…</p>;
   if (!session) return <Login />;
   return (
-    <>
+    <ProfileProvider key={session.user.id}>
       <NavBar />
       <Routes>
         <Route path="/" element={<Courses />} />
         <Route path="/course/:id" element={<CoursePage />} />
-        <Route path="/review" element={<Placeholder title="Повторение" stage={2} />} />
-        <Route path="/profile" element={<Placeholder title="Профиль" stage={2} />} />
-        <Route path="/settings" element={<Placeholder title="Настройки" stage={2} />} />
+        <Route path="/review" element={<Review />} />
+        <Route path="/profile" element={<Profile />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </>
+    </ProfileProvider>
   );
 }
 
@@ -55,6 +74,8 @@ function NotConfigured() {
     </main>
   );
 }
+
+applyTheme(cachedTheme());
 
 export default function App() {
   if (!isConfigured) return <NotConfigured />;

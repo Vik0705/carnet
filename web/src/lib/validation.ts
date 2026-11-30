@@ -29,7 +29,9 @@ export function authErrorMessage(mode: 'login' | 'register', raw: string): strin
     return MSG.emailTaken;
   }
   if (mode === 'register' && m.includes('password')) return MSG.passwordShort;
-  if (mode === 'register' && m.includes('email')) return MSG.email;
+  if (mode === 'register' && m.includes('email') && (m.includes('invalid') || m.includes('valid'))) return MSG.email;
+  // При регистрации непредвиденную ошибку показываем как есть — иначе её причину не найти.
+  if (mode === 'register') return `Не удалось зарегистрироваться: ${raw}`;
   return MSG.badLogin;
 }
 

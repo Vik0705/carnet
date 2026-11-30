@@ -23,3 +23,14 @@ export function answerMatches(answer: string, expected: string): boolean {
   const norm = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
   return norm(answer) === norm(expected);
 }
+
+/** Слово с артиклем для показа: «la gare», «l'été» (после апострофа без пробела). */
+export function withArticle(article: string | null | undefined, term: string): string {
+  if (!article) return term;
+  return /['’]$/.test(article) ? `${article}${term}` : `${article} ${term}`;
+}
+
+/** Ответ верен, если совпадает со словом с артиклем или без него. */
+export function answerMatchesCard(answer: string, term: string, article: string | null | undefined): boolean {
+  return answerMatches(answer, term) || (Boolean(article) && answerMatches(answer.replace(/\s+/g, ' '), withArticle(article, term)));
+}

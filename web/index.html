@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#2b4a6f" />
     <title>Carnet</title>
+    <script>
+      try { if (localStorage.getItem('carnet-theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>
