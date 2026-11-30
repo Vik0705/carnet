@@ -128,7 +128,8 @@ function NewCourseForm({ onDone, onCancel }: { onDone: (id: string) => void; onC
       <h2>Новый курс</h2>
       <label>
         Название
-        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Например, Французский A2" autoFocus />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Например, Французский A2" maxLength={100} autoFocus />
+        <span className="hint">До 100 символов</span>
       </label>
       <fieldset className="radio-group">
         <legend>Тип курса</legend>

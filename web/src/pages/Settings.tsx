@@ -166,6 +166,7 @@ export default function Settings() {
               </label>
             ))}
           </div>
+          <p className="hint">Целые числа от 1 до 365 дней; каждая ступень не меньше предыдущей.</p>
           <ErrorLine>{errors[intervalKey]}</ErrorLine>
         </div>
 
@@ -173,6 +174,7 @@ export default function Settings() {
           <label>
             «Плохо» — повтор через, карточек
             <input type="number" min={1} max={500} value={draft.gap_bad} onChange={(e) => set({ gap_bad: e.target.value })} />
+            <span className="hint">От 1 до 500</span>
             <ErrorLine>{errors.gap_bad}</ErrorLine>
           </label>
           <label>
@@ -186,12 +188,22 @@ export default function Settings() {
               title={draft.mode !== 'one_go' ? 'В этом режиме «средне» показывается по интервалу ступени' : ''}
               onChange={(e) => set({ gap_mid: e.target.value })}
             />
+            <span className="hint">{draft.mode === 'one_go' ? 'От 1 до 500' : 'Используется только в режиме «За один заход»'}</span>
             <ErrorLine>{errors.gap_mid}</ErrorLine>
           </label>
         </div>
-        {draft.mode !== 'one_go' && (
-          <p className="muted small">В этом режиме «средне» показывается снова через интервал своей ступени.</p>
-        )}
+        <details className="limits">
+          <summary>Как работают оценки и ограничения</summary>
+          <ul>
+            <li><b>Хорошо</b> — карточка переходит на следующую ступень, интервал увеличивается. «Хорошо» на 5-й ступени — слово выучено.</li>
+            <li><b>Средне</b> — карточка остаётся на своей ступени и показывается через её интервал.</li>
+            <li><b>Плохо</b> — карточка возвращается на 1-ю ступень и снова появляется в этой же сессии.</li>
+            <li>Интервалы — целые числа от 1 до 365 дней, каждая ступень не меньше предыдущей.</li>
+            <li>Промежутки «плохо» и «средне» — от 1 до 500 карточек. Если в очереди меньше карточек, слово встаёт в конец.</li>
+            <li>За одну сессию загружается до 1000 карточек.</li>
+            <li>Фон — JPG или PNG не больше 5 МБ.</li>
+          </ul>
+        </details>
       </section>
 
       <section className="card form">
@@ -217,6 +229,7 @@ export default function Settings() {
             <input type="file" accept="image/jpeg,image/png" onChange={onImage} hidden />
           </label>
           {profile.bg_image_path && <button className="ghost danger" onClick={clearImage}>Убрать</button>}
+          <span className="hint">JPG или PNG, не больше 5 МБ</span>
         </div>
         <ErrorLine>{bgError}</ErrorLine>
         <p className="muted small">Изображение сохраняется сразу. Тема и цвет — по кнопке «Сохранить».</p>

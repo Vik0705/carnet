@@ -206,7 +206,8 @@ function LessonForm({ courseId, onDone, onCancel }: { courseId: string; onDone: 
     <form className="card form inline-form" onSubmit={submit} noValidate>
       <label>
         Название урока
-        <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} autoFocus />
+        <span className="hint">До 200 символов</span>
       </label>
       <ErrorLine>{error}</ErrorLine>
       <div className="form-actions">
@@ -271,7 +272,7 @@ function CardForm({
       <div className="two-cols">
         <label>
           {isLanguage ? 'Слово (как в пособии, с артиклем)' : 'Термин'}
-          <input value={term} onChange={(e) => setTerm(e.target.value)} autoFocus placeholder={isLanguage ? 'la recherche' : ''} />
+          <input value={term} onChange={(e) => setTerm(e.target.value)} autoFocus maxLength={500} placeholder={isLanguage ? 'la recherche' : ''} />
         </label>
         <label>
           {isLanguage ? 'Перевод' : 'Определение'}

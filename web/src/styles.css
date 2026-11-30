@@ -218,3 +218,11 @@ body.has-bg-image .page > h1, body.has-bg-image .page-head h1 { text-shadow: 0 1
   .flash-term { font-size: 1.5rem; }
   .card-item-side { align-items: flex-start; }
 }
+
+/* Подсказки об ограничениях и выключенные поля */
+.hint { display: block; font-size: 0.8rem; color: var(--muted); margin: 0.15rem 0 0; }
+input:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; background: var(--bg); }
+.limits { font-size: 0.9rem; border-top: 1px solid var(--border); padding-top: 0.6rem; }
+.limits summary { cursor: pointer; color: var(--accent); }
+.limits ul { margin: 0.5rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; color: var(--muted); }
+.limits b { color: var(--text); }
