@@ -1,0 +1,14 @@
+{
+  "name": "Carnet — сервер обработки уроков",
+  "image": "mcr.microsoft.com/devcontainers/python:3.11",
+  "features": {
+    "ghcr.io/devcontainers/features/github-cli:1": {}
+  },
+  "hostRequirements": { "cpus": 2, "memory": "8gb" },
+  "postCreateCommand": "bash server/scripts/codespace-setup.sh",
+  "postStartCommand": "bash server/scripts/codespace-start.sh",
+  "forwardPorts": [7860],
+  "portsAttributes": {
+    "7860": { "label": "Сервер Carnet", "onAutoForward": "silent" }
+  }
+}
