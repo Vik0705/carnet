@@ -1,0 +1,70 @@
+name: Сервер — тесты и публикация
+
+on:
+  push:
+    branches: [main]
+    paths: ['server/**', '.github/workflows/server.yml']
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Тесты сервера
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  deploy:
+    name: Публикация на Hugging Face
+    needs: test
+    runs-on: ubuntu-latest
+    env:
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+    steps:
+      - name: Нет токена Hugging Face
+        if: env.HF_TOKEN == ''
+        run: echo "::notice::Добавьте секрет HF_TOKEN (Settings → Secrets and variables → Actions), чтобы публиковать сервер."
+      - uses: actions/checkout@v4
+        if: env.HF_TOKEN != ''
+      - uses: actions/setup-python@v5
+        if: env.HF_TOKEN != ''
+        with:
+          python-version: '3.11'
+      - name: Загрузить сервер в Space
+        if: env.HF_TOKEN != ''
+        env:
+          SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+        run: |
+          pip install -q huggingface_hub
+          python - <<'EOF'
+          import os, re
+          from huggingface_hub import HfApi
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          user = api.whoami()["name"]
+          repo = f"{user}/carnet-server"
+          api.create_repo(repo, repo_type="space", space_sdk="docker", exist_ok=True)
+          api.add_space_variable(repo, "SUPABASE_URL", os.environ["SUPABASE_URL"])
+          api.add_space_variable(repo, "SUPABASE_ANON_KEY", os.environ["SUPABASE_ANON_KEY"])
+          api.upload_folder(
+              folder_path="server", repo_id=repo, repo_type="space",
+              commit_message=f"Публикация из GitHub {os.environ['GITHUB_SHA'][:7]}",
+              ignore_patterns=["tests/**", "**/__pycache__/**", ".pytest_cache/**"],
+              delete_patterns=["app/**"],
+          )
+          host = re.sub(r"[^a-z0-9-]", "-", f"{user}-carnet-server".lower())
+          url = f"https://{host}.hf.space"
+          msg = (f"Сервер загружен в Space {repo}. Сборка на Hugging Face займёт 10–15 минут.\n\n"
+                 f"Адрес сервера для переменной VITE_SERVER_URL: {url}\n\n"
+                 f"Ход сборки: https://huggingface.co/spaces/{repo}?logs=build")
+          print(msg)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(msg + "\n")
+          EOF
