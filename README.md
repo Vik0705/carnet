@@ -10,7 +10,7 @@
 |---|---|---|
 | Веб-клиент: экраны Э-1…Э-8 | React, TypeScript, Vite | `web/` |
 | База данных, вход, файлы | Supabase (PostgreSQL) | `supabase/migrations/` |
-| Сервер обработки уроков | Python, FastAPI, Stanza, Piper; Hugging Face Spaces | `server/` |
+| Сервер обработки уроков | Python, FastAPI, Stanza, Piper; GitHub Codespaces | `server/` |
 
 ## Состояние разработки
 
@@ -52,17 +52,29 @@ npm run dev
 
 Адрес сайта: `https://<логин>.github.io/carnet/`.
 
-### Сервер обработки уроков (Hugging Face Spaces)
+### Сервер обработки уроков (GitHub Codespaces)
 
-Сервер публикуется автоматически (файл `.github/workflows/server.yml`) в бесплатный Space на Hugging Face.
+Серверу нужно около 1,1 ГБ памяти (модели Stanza и голос Piper), поэтому он запускается в GitHub Codespaces: в бесплатную квоту личного аккаунта входит 120 ядро-часов в месяц (60 часов на 2-ядерной машине) и 15 ГБ места. Сервер нужен только для загрузки уроков; повторение, курсы и статистика работают без него.
 
-1. Заведите аккаунт на huggingface.co. **Settings → Access Tokens → Create new token**, тип **Write**.
-2. В GitHub: **Settings → Secrets and variables → Actions → Secrets → New repository secret**, имя `HF_TOKEN`, значение — токен.
-3. **Actions → «Сервер — тесты и публикация» → Run workflow.** В итогах запуска будет адрес сервера.
-4. Первая сборка на Hugging Face идёт 10–15 минут: скачиваются словарь Wiktionary, модели языков и голоса.
-5. Добавьте переменную `VITE_SERVER_URL` с адресом сервера (**Variables**) и перезапустите «Публикацию сайта».
+Первый запуск:
 
-Бесплатный Space засыпает после двух суток без запросов; задача «Supabase не засыпает» дважды в день будит и базу, и сервер.
+1. **Settings → Secrets and variables → Codespaces → New repository secret:** `SUPABASE_URL` и `SUPABASE_ANON_KEY` (те же значения, что и для сайта).
+2. На странице репозитория: **Code → Codespaces → Create codespace on main.** Подготовка (`.devcontainer/devcontainer.json`, `server/scripts/codespace-setup.sh`) идёт около 7 минут: ставятся пакеты, собирается словарь Wiktionary, скачиваются модели и голоса.
+3. Когда в терминале появится «Сервер Carnet запущен», скопируйте адрес вида `https://…-7860.app.github.dev` и добавьте его в **Variables** как `VITE_SERVER_URL`, затем перезапустите «Публикацию сайта».
+
+Дальше перед загрузкой урока достаточно открыть этот же Codespace (**Code → Codespaces →** его имя): сервер стартует сам примерно за минуту. Без действий Codespace останавливается через 30 минут (срок меняется в настройках GitHub → Codespaces → Default idle timeout).
+
+Запуск на своём компьютере (Python 3.11, ffmpeg):
+
+```bash
+cd server
+pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install -r requirements.txt
+python -m app.build_dictionary --out ~/data/dict.sqlite
+SUPABASE_URL=… SUPABASE_ANON_KEY=… uvicorn app.main:app --port 7860
+```
+
+Тогда `VITE_SERVER_URL=http://localhost:7860`. Есть и `server/Dockerfile` для любого хостинга контейнеров с памятью от 2 ГБ.
 
 ## Как оформить текст урока
 

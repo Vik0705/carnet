@@ -1,13 +1,3 @@
----
-title: Carnet
-emoji: 📇
-colorFrom: blue
-colorTo: indigo
-sdk: docker
-app_port: 7860
-pinned: false
----
-
 # Carnet — сервер обработки уроков
 
 Получает текст урока (и, по желанию, аудио с субтитрами) и создаёт черновики карточек:
@@ -25,6 +15,8 @@ pinned: false
 Сервер не хранит секретных ключей: запросы к Supabase идут с токеном вошедшего пользователя,
 поэтому действуют те же правила доступа, что и для сайта.
 
-Переменные окружения: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, необязательно `ALLOWED_ORIGINS`.
+Переменные окружения: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, необязательно `ALLOWED_ORIGINS` и `DATA_DIR`.
+
+Запуск: в GitHub Codespaces — автоматически (`scripts/codespace-setup.sh`, `scripts/codespace-start.sh`), на своём компьютере или в контейнере — см. корневой README.
 
 Тесты: `pip install -r requirements-dev.txt && python -m pytest`.

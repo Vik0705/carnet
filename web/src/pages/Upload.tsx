@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getCourse } from '../api/data';
-import { processLesson, serverConfigured } from '../api/server';
+import { processLesson, serverAlive, serverConfigured, SERVER_DOWN } from '../api/server';
 import { ErrorLine } from '../components/ui';
 import { checkLessonInput } from '../lib/lessonInput';
 import type { Course } from '../lib/types';
@@ -21,10 +21,12 @@ export default function Upload() {
   const [status, setStatus] = useState<string | null>(null);
   const [noNew, setNoNew] = useState<number | null>(null);
   const [elapsed, setElapsed] = useState(0);
+  const [alive, setAlive] = useState<boolean | null>(null);
   const timer = useRef<number | null>(null);
 
   useEffect(() => {
     getCourse(id).then(setCourse).catch((e) => setError(e.message));
+    if (serverConfigured) serverAlive().then(setAlive);
     return () => {
       if (timer.current) window.clearInterval(timer.current);
     };
@@ -90,6 +92,18 @@ export default function Upload() {
         </div>
       ) : (
         <form className="card form" onSubmit={submit} noValidate>
+          <div className={`server-status ${alive === false ? 'down' : alive ? 'up' : ''}`}>
+            {alive === null && 'Проверяю сервер обработки…'}
+            {alive === true && '● Сервер обработки запущен'}
+            {alive === false && (
+              <>
+                ● {SERVER_DOWN}{' '}
+                <button type="button" className="link" onClick={() => { setAlive(null); serverAlive().then(setAlive); }}>
+                  Проверить снова
+                </button>
+              </>
+            )}
+          </div>
           <label>
             Название урока
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder="Leçon 5. À la gare" disabled={busy} />

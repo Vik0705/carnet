@@ -268,3 +268,6 @@ textarea:disabled { opacity: 0.5; }
   .check-row > span:nth-child(4) { grid-area: ex; }
   .check-row > span:nth-child(5) { grid-area: act; }
 }
+.server-status { font-size: 0.88rem; color: var(--muted); padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--bg); }
+.server-status.up { color: #2f8a4c; }
+.server-status.down { color: var(--text); background: var(--mid); }
