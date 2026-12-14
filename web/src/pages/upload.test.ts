@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { checkLessonInput } from './Upload';
+import { checkLessonInput } from '../lib/lessonInput';
 
-const file = (name: string, size = 10) => ({ name, size }) as File;
+const file = (name: string, size = 10) => ({ name, size });
 
 describe('проверка ввода на Э-4 (раздел 5 SyRS)', () => {
   it('текст урока', () => {

@@ -4,24 +4,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getCourse } from '../api/data';
 import { processLesson, serverConfigured } from '../api/server';
 import { ErrorLine } from '../components/ui';
+import { checkLessonInput } from '../lib/lessonInput';
 import type { Course } from '../lib/types';
 import { validateTitle } from '../lib/validation';
-
-const MB = 1024 * 1024;
-const MSG_EMPTY = 'Текст урока пуст';
-const MSG_FORMAT = 'Формат не поддерживается';
-const MSG_AUDIO = 'Аудиофайл не поддерживается';
-
-export function checkLessonInput(text: string, file: File | null, audio: File | null): string | null {
-  if (file) {
-    if (!/\.(txt|srt)$/i.test(file.name) || file.size > 20 * MB) return MSG_FORMAT;
-    if (file.size === 0) return MSG_EMPTY;
-  } else if (!text.trim()) {
-    return MSG_EMPTY;
-  }
-  if (audio && (!/\.mp3$/i.test(audio.name) || audio.size > 50 * MB)) return MSG_AUDIO;
-  return null;
-}
 
 export default function Upload() {
   const { id = '' } = useParams();
