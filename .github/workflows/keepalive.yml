@@ -1,24 +1,18 @@
 name: Supabase не засыпает
 
-# Бесплатный проект Supabase засыпает после недели без запросов, Space на Hugging Face — после двух суток.
-# Дважды в день делаем по одному лёгкому запросу. Данных запросы не видят: правила RLS не пускают без входа.
+# Бесплатный проект Supabase засыпает после недели без запросов.
+# Раз в 3 дня делаем один лёгкий запрос к базе. Данных он не видит: правила RLS не пускают без входа.
 on:
   schedule:
-    - cron: '17 */12 * * *'
+    - cron: '17 6 */3 * *'
   workflow_dispatch:
 
 jobs:
   ping:
-    name: Запрос к базе и серверу
+    name: Запрос к базе
     runs-on: ubuntu-latest
     steps:
-      - name: Supabase
-        run: |
+      - run: |
           curl -sS --fail -o /dev/null -w "Supabase ответил: HTTP %{http_code}\n" \
             "${{ vars.VITE_SUPABASE_URL }}/rest/v1/courses?select=id&limit=1" \
             -H "apikey: ${{ vars.VITE_SUPABASE_ANON_KEY }}"
-      - name: Сервер обработки
-        if: vars.VITE_SERVER_URL != ''
-        run: |
-          curl -sS --max-time 300 --retry 5 --retry-delay 30 --retry-all-errors -o /dev/null \
-            -w "Сервер ответил: HTTP %{http_code}\n" "${{ vars.VITE_SERVER_URL }}/health"
