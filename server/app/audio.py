@@ -7,10 +7,21 @@ import json
 import os
 import subprocess
 import threading
+import urllib.parse
 import urllib.request
 import wave
 
 VOICES_BASE = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+
+# Голоса, проверенные распознаванием речи (Whisper): фраза синтезируется и распознаётся обратно.
+# Многодикторские модели (например, fr_FR-mls-medium, 125 дикторов) для отдельных слов звучат неразборчиво.
+PREFERRED = {
+    "fr": "fr_FR-siwis-medium", "en": "en_GB-alan-medium", "de": "de_DE-thorsten-medium",
+    "es": "es_ES-davefx-medium", "it": "it_IT-paola-medium", "pt": "pt_BR-faber-medium",
+    "nl": "nl_NL-ronnie-medium", "pl": "pl_PL-gosia-medium", "cs": "cs_CZ-jirka-medium",
+    "sv": "sv_SE-lisa-medium", "fi": "fi_FI-harri-medium", "tr": "tr_TR-dfki-medium",
+    "uk": "uk_UA-lada-medium", "ru": "ru_RU-irina-medium",
+}
 # Произношение по умолчанию: язык страны, где он основной
 REGION = {
     "fr": "fr_FR", "en": "en_GB", "de": "de_DE", "es": "es_ES", "it": "it_IT", "pt": "pt_PT", "nl": "nl_NL",
@@ -20,8 +31,13 @@ QUALITY = {"medium": 0, "high": 1, "low": 2, "x_low": 3}
 
 
 def choose_voice(catalog: dict, lang: str) -> str | None:
-    """Лучший голос для языка: сначала нужная страна, затем качество medium → high → low."""
-    candidates = [v for v in catalog.values() if v["language"]["family"] == lang]
+    """Проверенный голос языка; если его нет в каталоге — однодикторский, нужной страны, качество medium → high → low."""
+    if PREFERRED.get(lang) in catalog:
+        return PREFERRED[lang]
+    candidates = [
+        v for v in catalog.values()
+        if v["language"]["family"] == lang and v.get("num_speakers", 1) == 1 and "mls" not in v["key"]
+    ]
     if not candidates:
         return None
     region = REGION.get(lang)
@@ -56,7 +72,8 @@ class Voices:
         local = os.path.join(self.dir, key + ".onnx")
         for remote, dest in ((onnx, local), (onnx + ".json", local + ".json")):
             if not os.path.exists(dest):
-                urllib.request.urlretrieve(VOICES_BASE + remote, dest + ".part")
+                # в именах бывают буквы вроде «ã» (pt_PT-tugão) — адрес нужно закодировать
+                urllib.request.urlretrieve(VOICES_BASE + urllib.parse.quote(remote), dest + ".part")
                 os.replace(dest + ".part", dest)
         return local
 
