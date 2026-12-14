@@ -122,7 +122,7 @@ export async function addCard(input: {
 }
 
 export const CARD_FIELDS =
-  'id, course_id, lesson_id, term, lemma, article, transcription, meaning, example, word_audio_path, example_audio_path, status, stage, due_at, last_grade, learned_at';
+  'id, course_id, lesson_id, term, lemma, article, transcription, meaning, example, example_translation, needs_translation, word_audio_path, example_audio_path, status, stage, due_at, last_grade, learned_at';
 
 /** Карточки курса для списка на Э-3. */
 export async function listCards(courseId: string): Promise<Card[]> {
@@ -157,4 +157,53 @@ export async function deleteCard(id: string): Promise<void> {
 
 export async function listAllCourses(): Promise<Course[]> {
   return check(await supabase.from('courses').select('*').order('created_at')) as Course[];
+}
+
+// ---------- Проверка карточек урока (Э-5, Ф-10) ----------
+
+/** Сколько непроверенных карточек в каждом уроке курса. */
+export async function draftCounts(courseId: string): Promise<Record<string, number>> {
+  const rows = check(
+    await supabase.from('cards').select('lesson_id').eq('course_id', courseId).eq('status', 'draft'),
+  ) as { lesson_id: string | null }[];
+  const out: Record<string, number> = {};
+  for (const r of rows) if (r.lesson_id) out[r.lesson_id] = (out[r.lesson_id] ?? 0) + 1;
+  return out;
+}
+
+export async function getLesson(id: string): Promise<Lesson> {
+  return check(await supabase.from('lessons').select('id, course_id, title, kind, created_at').eq('id', id).single()) as Lesson;
+}
+
+export async function listDrafts(lessonId: string): Promise<Card[]> {
+  return check(
+    await supabase.from('cards').select(CARD_FIELDS).eq('lesson_id', lessonId).eq('status', 'draft').order('created_at'),
+  ) as Card[];
+}
+
+/** «Подтвердить все»: включённые карточки — в повторение, выключенные — исключены (слово больше не предлагается). */
+export async function confirmDrafts(
+  courseId: string,
+  cards: { card: Card; include: boolean; meaning: string }[],
+  today: string,
+): Promise<void> {
+  const rows = cards.map(({ card, include, meaning }) => ({
+    id: card.id,
+    course_id: courseId,
+    term: card.term,
+    meaning: include ? nfc(meaning.trim()) : card.meaning,
+    needs_translation: include ? false : card.needs_translation,
+    status: include ? 'active' : 'excluded',
+    due_at: today,
+  }));
+  for (let i = 0; i < rows.length; i += 200) {
+    check(await supabase.from('cards').upsert(rows.slice(i, i + 200), { onConflict: 'id' }));
+  }
+}
+
+/** «Отмена»: урок удаляется вместе с черновиками, звук — из хранилища. */
+export async function cancelLesson(lessonId: string, cards: Card[]): Promise<void> {
+  const paths = cards.flatMap((c) => [c.word_audio_path, c.example_audio_path]).filter(Boolean) as string[];
+  if (paths.length) await supabase.storage.from('audio').remove(paths);
+  check(await supabase.from('lessons').delete().eq('id', lessonId));
 }

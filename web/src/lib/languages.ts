@@ -16,6 +16,9 @@ export const LANGUAGES: { code: string; name: string }[] = [
   { code: 'ru', name: 'Русский' },
 ];
 
+/** Языки перевода: для них есть открытый словарь с переводами (Wiktionary) — Ф-19. */
+export const NATIVE_LANGUAGES = LANGUAGES.filter((l) => l.code === 'ru' || l.code === 'en');
+
 export function languageName(code: string | null | undefined): string {
   return LANGUAGES.find((l) => l.code === code)?.name ?? code ?? '';
 }

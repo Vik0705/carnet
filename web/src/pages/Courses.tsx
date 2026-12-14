@@ -3,7 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createCourse, deleteCourse, listCourses, renameCourse } from '../api/data';
 import { askTitle, confirmDelete, ErrorLine } from '../components/ui';
-import { LANGUAGES, languageName } from '../lib/languages';
+import { LANGUAGES, NATIVE_LANGUAGES, languageName } from '../lib/languages';
 import type { Course, CourseStats, CourseType } from '../lib/types';
 import { validateTitle } from '../lib/validation';
 
@@ -151,8 +151,9 @@ function NewCourseForm({ onDone, onCancel }: { onDone: (id: string) => void; onC
           <label>
             Язык перевода
             <select value={native} onChange={(e) => setNative(e.target.value)}>
-              {LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+              {NATIVE_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
             </select>
+            <span className="hint">Для этих языков есть словарь, из которого подбирается перевод</span>
           </label>
         </div>
       )}

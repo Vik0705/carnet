@@ -2,11 +2,13 @@ import { HashRouter, Link, Navigate, NavLink, Route, Routes } from 'react-router
 import { AuthProvider, useAuth } from './auth';
 import { isConfigured, supabase } from './lib/supabase';
 import CoursePage from './pages/Course';
+import Check from './pages/Check';
 import Courses from './pages/Courses';
 import Login from './pages/Login';
 import Profile from './pages/Profile';
 import Review from './pages/Review';
 import Settings from './pages/Settings';
+import Upload from './pages/Upload';
 import { applyTheme, cachedTheme, ProfileProvider, useProfile } from './theme';
 
 // Граф экранов: Э-1 → Э-2 → Э-3; профиль, настройки и выход — с любого экрана.
@@ -51,6 +53,8 @@ function Shell() {
       <Routes>
         <Route path="/" element={<Courses />} />
         <Route path="/course/:id" element={<CoursePage />} />
+        <Route path="/course/:id/upload" element={<Upload />} />
+        <Route path="/course/:id/lesson/:lessonId/check" element={<Check />} />
         <Route path="/review" element={<Review />} />
         <Route path="/profile" element={<Profile />} />
         <Route path="/settings" element={<Settings />} />

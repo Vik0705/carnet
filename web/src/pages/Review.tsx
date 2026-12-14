@@ -92,7 +92,7 @@ export default function Review() {
   const reveal = useCallback(() => {
     if (!current || revealed) return;
     setRevealed(true);
-    if (isLanguage && lang) playOrSpeak(current.word_audio_path, current.term, lang);
+    if (isLanguage && lang) playOrSpeak(current.word_audio_path, withArticle(current.article, current.term), lang);
   }, [current, revealed, isLanguage, lang]);
 
   const grade = useCallback(
@@ -262,7 +262,7 @@ export default function Review() {
                   {current.article && <span className="article">{withArticle(current.article, '')}</span>}
                   {current.term}
                   {isLanguage && (
-                    <button className="ghost sound" title="Произношение" onClick={() => playOrSpeak(current.word_audio_path, current.term, lang)}>🔊</button>
+                    <button className="ghost sound" title="Произношение" onClick={() => playOrSpeak(current.word_audio_path, withArticle(current.article, current.term), lang)}>🔊</button>
                   )}
                 </div>
                 {current.transcription && <div className="flash-ipa">{current.transcription}</div>}
@@ -277,6 +277,7 @@ export default function Review() {
                     {isLanguage && (
                       <button className="ghost sound" title="Прослушать фразу" onClick={() => playOrSpeak(current.example_audio_path, current.example!, lang)}>🔊</button>
                     )}
+                    {current.example_translation && <div className="flash-example-tr muted">{current.example_translation}</div>}
                   </div>
                 )}
               </div>

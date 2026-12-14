@@ -226,3 +226,45 @@ input:disabled, select:disabled { opacity: 0.45; cursor: not-allowed; background
 .limits summary { cursor: pointer; color: var(--accent); }
 .limits ul { margin: 0.5rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; color: var(--muted); }
 .limits b { color: var(--text); }
+
+/* ---------- Этап 3: загрузка (Э-4) и проверка (Э-5) ---------- */
+textarea {
+  font: inherit; width: 100%; padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 8px;
+  background: var(--surface); color: var(--text); resize: vertical; min-height: 10rem;
+}
+textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+textarea:disabled { opacity: 0.5; }
+.page.wide { max-width: 1100px; }
+.segmented { display: inline-flex; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 0.4rem 0 1rem; }
+.segmented button { border: none; border-radius: 0; padding: 0.5rem 1rem; }
+.segmented button.on { background: var(--accent); color: var(--accent-text); }
+.file-row { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
+.file-row .hint { margin: 0; }
+.info-box { border: 1px solid var(--accent); border-radius: 10px; padding: 0.8rem 1rem; display: grid; gap: 0.6rem; }
+.progress-box { display: flex; gap: 0.9rem; align-items: center; border: 1px dashed var(--border); border-radius: 10px; padding: 0.8rem 1rem; }
+.spinner { width: 1.4rem; height: 1.4rem; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.9s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.limits p { margin: 0.4rem 0 0; color: var(--muted); }
+.draft-badge { font-size: 0.85rem; padding: 0.2rem 0.6rem; border-radius: 999px; background: var(--mid); color: var(--text); white-space: nowrap; }
+.flash-example-tr { font-style: normal; font-size: 0.92rem; margin-top: 0.2rem; }
+
+.check-toolbar { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-bottom: 0.6rem; }
+.check-table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.check-row { display: grid; grid-template-columns: 3rem minmax(9rem, 1.1fr) minmax(9rem, 1fr) 2fr auto; gap: 0.7rem; align-items: center; padding: 0.55rem 0.8rem; border-top: 1px solid var(--border); }
+.check-row:first-child { border-top: none; }
+.check-head { font-size: 0.82rem; color: var(--muted); background: var(--bg); }
+.check-row.attention { background: color-mix(in srgb, var(--mid) 55%, transparent); }
+.check-row.off { opacity: 0.5; }
+.check-row input[type='checkbox'] { width: 1.1rem; height: 1.1rem; }
+.check-row input.invalid { border-color: var(--danger); outline: 1px solid var(--danger); }
+.sticky-actions { position: sticky; bottom: 0; background: var(--bg); padding: 0.8rem 0; margin-top: 0.6rem; }
+
+@media (max-width: 760px) {
+  .check-head { display: none; }
+  .check-row { grid-template-columns: 2.2rem 1fr auto; grid-template-areas: 'on word act' 'on tr tr' 'on ex ex'; }
+  .check-row > span:nth-child(1) { grid-area: on; align-self: start; }
+  .check-row > span:nth-child(2) { grid-area: tr; }
+  .check-row > span:nth-child(3) { grid-area: word; }
+  .check-row > span:nth-child(4) { grid-area: ex; }
+  .check-row > span:nth-child(5) { grid-area: act; }
+}

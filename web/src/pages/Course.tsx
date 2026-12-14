@@ -6,6 +6,7 @@ import {
   createLesson,
   deleteCard,
   deleteLesson,
+  draftCounts,
   getCourse,
   listCards,
   listLessons,
@@ -29,6 +30,7 @@ export default function CoursePage() {
   const [course, setCourse] = useState<CourseFull | null>(null);
   const [lessons, setLessons] = useState<LessonRow[]>([]);
   const [cards, setCards] = useState<Card[]>([]);
+  const [drafts, setDrafts] = useState<Record<string, number>>({});
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [panel, setPanel] = useState<'none' | 'card' | 'lesson'>('none');
@@ -43,10 +45,11 @@ export default function CoursePage() {
 
   const load = useCallback(async () => {
     try {
-      const [c, l, k] = await Promise.all([getCourse(id), listLessons(id), listCards(id)]);
+      const [c, l, k, d] = await Promise.all([getCourse(id), listLessons(id), listCards(id), draftCounts(id)]);
       setCourse(c);
       setLessons(l);
       setCards(k);
+      setDrafts(d);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -108,7 +111,7 @@ export default function CoursePage() {
       />
 
       <div className="toolbar">
-        {isLanguage && <button disabled title={soon}>Загрузить урок</button>}
+        {isLanguage && <button onClick={() => navigate(`/course/${course.id}/upload`)}>Загрузить урок</button>}
         <button disabled title={soon}>Добавить список</button>
         <button onClick={() => setPanel(panel === 'card' ? 'none' : 'card')}>Добавить карточку</button>
         {isLanguage && <button disabled title={soon}>Учесть колоду Anki</button>}
@@ -152,6 +155,11 @@ export default function CoursePage() {
                 </span>
                 <Progress value={l.stats.learned} total={l.stats.total} />
               </button>
+              {drafts[l.id] > 0 && (
+                <Link className="draft-badge" to={`/course/${course.id}/lesson/${l.id}/check`}>
+                  Не проверено: {drafts[l.id]} — проверить
+                </Link>
+              )}
               <div className="row-actions">
                 <button disabled={l.stats.total === 0} onClick={() => navigate(`/review?course=${course.id}&lesson=${l.id}`)}>
                   Повторять
@@ -353,6 +361,7 @@ function CardList({
               {c.transcription && <span className="muted small"> {c.transcription}</span>}
               <div className="card-meaning">{c.meaning}</div>
               {c.example && <div className="muted small card-example">«{c.example}»</div>}
+              {c.example_translation && <div className="muted small">{c.example_translation}</div>}
             </div>
             <div className="card-item-side">
               <span className={`badge ${c.last_grade ? `badge-${c.last_grade}` : ''}`} title="Последняя оценка">
@@ -363,7 +372,7 @@ function CardList({
               </span>
               <div className="row-actions">
                 {isLanguage && (
-                  <button className="ghost" title="Произношение" onClick={() => playOrSpeak(c.word_audio_path, c.term, course.target_lang)}>🔊</button>
+                  <button className="ghost" title="Произношение" onClick={() => playOrSpeak(c.word_audio_path, withArticle(c.article, c.term), course.target_lang)}>🔊</button>
                 )}
                 <button className="ghost" title="Изменить" onClick={() => setEditing(c.id)}>✎</button>
                 <button className="ghost danger" title="Удалить" onClick={() => remove(c)}>✕</button>

@@ -45,6 +45,8 @@ export interface Card {
   transcription: string | null;
   meaning: string | null;
   example: string | null;
+  example_translation?: string | null;
+  needs_translation?: boolean;
   word_audio_path?: string | null;
   example_audio_path?: string | null;
   status: 'draft' | 'active' | 'excluded';

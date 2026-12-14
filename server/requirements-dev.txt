@@ -1,0 +1,5 @@
+# Для тестов (без тяжёлых моделей): python -m pytest
+fastapi>=0.115,<1
+python-multipart>=0.0.9
+httpx>=0.27
+pytest>=8
