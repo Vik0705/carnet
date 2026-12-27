@@ -1,8 +1,9 @@
 // Э-4. Загрузка урока: текст (вставка, .txt или .srt) и необязательное аудио mp3 → черновики карточек.
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { getCourse } from '../api/data';
 import { processLesson, serverAlive, serverConfigured, SERVER_DOWN } from '../api/server';
+import ListForm from '../components/ListForm';
 import { ErrorLine } from '../components/ui';
 import { checkLessonInput } from '../lib/lessonInput';
 import type { Course } from '../lib/types';
@@ -11,8 +12,9 @@ import { validateTitle } from '../lib/validation';
 export default function Upload() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
   const [course, setCourse] = useState<Course | null>(null);
-  const [mode, setMode] = useState<'text' | 'list'>('text');
+  const [mode, setMode] = useState<'text' | 'list'>(params.get('mode') === 'list' ? 'list' : 'text');
   const [title, setTitle] = useState('');
   const [text, setText] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -26,7 +28,7 @@ export default function Upload() {
 
   useEffect(() => {
     getCourse(id).then(setCourse).catch((e) => setError(e.message));
-    if (serverConfigured) serverAlive().then(setAlive);
+    serverAlive().then(setAlive);
     return () => {
       if (timer.current) window.clearInterval(timer.current);
     };
@@ -79,10 +81,7 @@ export default function Upload() {
       </div>
 
       {mode === 'list' ? (
-        <div className="empty">
-          <p>Добавление готовым списком появится на следующем этапе разработки.</p>
-          <p className="muted small">Пока карточки можно добавлять по одной кнопкой «Добавить карточку» на странице курса.</p>
-        </div>
+        course ? <ListForm course={course} serverUp={alive} /> : <ErrorLine>{error}</ErrorLine>
       ) : isTerms ? (
         <div className="empty"><p>Текст урока загружается в курсы иностранного языка. Для курса терминов используйте список.</p></div>
       ) : !serverConfigured ? (

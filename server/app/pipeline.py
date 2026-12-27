@@ -186,3 +186,36 @@ def cue_range(lesson: Lesson, span: tuple[int, int] | None) -> tuple[int, int] |
     if not hit:
         return None
     return hit[0].start_ms, hit[-1].end_ms
+
+
+@dataclass
+class WordInfo:
+    """Данные к слову из готового списка (Ф-14)."""
+    term: str
+    lemma: str
+    article: str | None = None
+    transcription: str | None = None
+    meaning: str | None = None
+
+
+def describe_word(term: str, lang: str, native: str, analyzer: Analyzer, dictionary: Dictionary | None) -> WordInfo:
+    """Перевод, транскрипция и артикль одного слова. Написание учащегося сохраняется (StR-2);
+    словарная форма подставляется, только если самого слова в словаре нет: «cherchons» → chercher."""
+    info = WordInfo(term=term, lemma=key_of(term))
+    if dictionary is None or not _LETTERS.match(term):
+        return info
+    toks = [t for t in analyzer.analyze(term, lang) if _LETTERS.match(t.text)]
+    tok = toks[0] if len(toks) == 1 else None
+    upos = tok.upos if tok else None
+    lookups = [term] if lang == "de" else [term.lower()]
+    if tok and _LETTERS.match(tok.lemma or ""):
+        lookups.append(tok.lemma if lang == "de" else tok.lemma.lower())
+    for word in dict.fromkeys(lookups):
+        entry = dictionary.lookup(lang, word, native, upos)
+        if entry and entry.translation:
+            info.term, info.lemma = (term if key_of(word) == key_of(term) else word), key_of(word)
+            info.meaning, info.transcription = entry.translation, entry.transcription
+            if upos == "NOUN":
+                info.article = article_for(lang, entry.gender, word)
+            break
+    return info

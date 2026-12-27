@@ -13,6 +13,8 @@ import {
   renameLesson,
   updateCard,
 } from '../api/data';
+import { exportToAnki } from '../api/anki';
+import AnkiPanel from '../components/AnkiPanel';
 import { askTitle, Buckets, confirmDelete, ErrorLine, Progress } from '../components/ui';
 import { languageName } from '../lib/languages';
 import { playOrSpeak } from '../lib/speech';
@@ -33,7 +35,9 @@ export default function CoursePage() {
   const [drafts, setDrafts] = useState<Record<string, number>>({});
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  const [panel, setPanel] = useState<'none' | 'card' | 'lesson'>('none');
+  const [panel, setPanel] = useState<'none' | 'card' | 'lesson' | 'anki'>('none');
+  const [exporting, setExporting] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const toggle = (key: string) =>
     setOpen((s) => {
@@ -71,6 +75,24 @@ export default function CoursePage() {
     load();
   }
 
+  async function exportAnki(lessonId: string | null) {
+    if (!course) return;
+    setError(null);
+    setNotice(null);
+    setExporting('Готовлю выгрузку…');
+    try {
+      const r = await exportToAnki(course, lessons, lessonId, setExporting);
+      setNotice(
+        `Выгружено ${r.cards} ${plural(r.cards, 'карточка', 'карточки', 'карточек')}: файл «${r.file}» в загрузках. Откройте его двойным щелчком — Anki предложит импорт.` +
+          (r.silent ? ` Без звука: ${r.silent} — чтобы озвучить их, запустите сервер обработки и выгрузите ещё раз.` : ''),
+      );
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+    setExporting(null);
+  }
+
   if (!course) {
     return (
       <main className="page">
@@ -81,7 +103,6 @@ export default function CoursePage() {
   }
 
   const isLanguage = course.type === 'language';
-  const soon = 'Появится на следующих этапах разработки';
 
   return (
     <main className="page">
@@ -112,11 +133,14 @@ export default function CoursePage() {
 
       <div className="toolbar">
         {isLanguage && <button onClick={() => navigate(`/course/${course.id}/upload`)}>Загрузить урок</button>}
-        <button disabled title={soon}>Добавить список</button>
+        <button onClick={() => navigate(`/course/${course.id}/upload?mode=list`)}>Добавить список</button>
         <button onClick={() => setPanel(panel === 'card' ? 'none' : 'card')}>Добавить карточку</button>
-        {isLanguage && <button disabled title={soon}>Учесть колоду Anki</button>}
-        <button disabled title={soon}>Выгрузить в Anki</button>
+        {isLanguage && <button onClick={() => setPanel(panel === 'anki' ? 'none' : 'anki')}>Учесть колоду Anki</button>}
+        <button disabled={course.stats.total === 0 || exporting !== null} onClick={() => exportAnki(null)}>Выгрузить в Anki</button>
       </div>
+      {exporting && <div className="progress-box" role="status"><div className="spinner" /><div>{exporting}</div></div>}
+      {notice && <div className="info-box" role="status">{notice}</div>}
+      {panel === 'anki' && <AnkiPanel course={course} onClose={() => setPanel('none')} />}
 
       {panel === 'card' && (
         <CardForm
@@ -164,6 +188,7 @@ export default function CoursePage() {
                 <button disabled={l.stats.total === 0} onClick={() => navigate(`/review?course=${course.id}&lesson=${l.id}`)}>
                   Повторять
                 </button>
+                <button className="ghost" title="Выгрузить урок в Anki" disabled={l.stats.total === 0 || exporting !== null} onClick={() => exportAnki(l.id)}>⇩ Anki</button>
                 <button className="ghost" title="Переименовать" onClick={() => rename(l)}>✎</button>
                 <button className="ghost danger" title="Удалить" onClick={() => remove(l)}>✕</button>
               </div>
@@ -259,6 +284,7 @@ function CardForm({
       await addCard({
         courseId: course.id,
         courseType: course.type,
+        lang: course.target_lang,
         lessonId: lessonId || null,
         term,
         meaning,
@@ -398,7 +424,7 @@ function formatDue(iso: string): string {
 
 function CardEdit({ card, course, onDone, onCancel }: { card: Card; course: CourseFull; onDone: () => void; onCancel: () => void }) {
   const isLanguage = course.type === 'language';
-  const [term, setTerm] = useState(card.term);
+  const [term, setTerm] = useState(withArticle(card.article, card.term));
   const [meaning, setMeaning] = useState(card.meaning ?? '');
   const [transcription, setTranscription] = useState(card.transcription ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -409,7 +435,7 @@ function CardEdit({ card, course, onDone, onCancel }: { card: Card; course: Cour
     setError(problem);
     if (problem) return;
     try {
-      await updateCard(card, course.type, { term, meaning, transcription });
+      await updateCard(card, course, { term, meaning, transcription });
       onDone();
     } catch (err) {
       setError((err as Error).message);

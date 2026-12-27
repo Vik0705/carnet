@@ -271,3 +271,9 @@ textarea:disabled { opacity: 0.5; }
 .server-status { font-size: 0.88rem; color: var(--muted); padding: 0.45rem 0.7rem; border-radius: 8px; background: var(--bg); }
 .server-status.up { color: #2f8a4c; }
 .server-status.down { color: var(--text); background: var(--mid); }
+
+/* ---------- Этап 4: список и Anki ---------- */
+.report { margin: 0; padding-left: 1.2rem; max-height: 12rem; overflow: auto; font-size: 0.9rem; color: var(--muted); }
+.report-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.toolbar + .progress-box, .toolbar + .info-box { margin-bottom: 1rem; }
+@media (hover: none) { .kbd { display: none; } } /* на телефоне клавиш нет */

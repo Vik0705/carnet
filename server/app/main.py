@@ -1,6 +1,7 @@
 """Сервер обработки уроков Carnet (FastAPI).
 
 POST /lessons — текст урока (+ аудио) → черновики карточек в базе. Дальше их проверяет пользователь на Э-5.
+POST /words   — слова из готового списка → перевод, транскрипция, артикль и звук (Ф-14).
 GET  /health  — состояние сервера.
 """
 from __future__ import annotations
@@ -10,16 +11,18 @@ import logging
 import os
 import tempfile
 import uuid
+from datetime import datetime, timedelta, timezone
 
 import httpx
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 from .audio import Voices, cut_mp3, is_mp3
 from .dictionary import NATIVE_LANGS, Dictionary, with_article
 from .nlp import StanzaAnalyzer
-from .pipeline import build_drafts, cue_range
+from .pipeline import build_drafts, cue_range, describe_word
 from .supa import Supa, SupaError
 from .text import looks_like_srt, parse_lesson
 
@@ -177,6 +180,7 @@ async def process_lesson(
                 returning=True,
             )
             lesson_id = row[0]["id"]
+            start = datetime.now(timezone.utc)  # время по порядку слов в уроке — так карточки и показываются
             cards = [
                 {
                     "id": card_id, "course_id": course_id, "lesson_id": lesson_id,
@@ -185,8 +189,9 @@ async def process_lesson(
                     "needs_translation": d.needs_translation,
                     "example": d.example, "example_translation": d.example_translation,
                     "word_audio_path": w, "example_audio_path": e, "status": "draft",
+                    "created_at": (start + timedelta(milliseconds=i)).isoformat(),
                 }
-                for card_id, d, (w, e) in zip(ids, result.drafts, paths)
+                for i, (card_id, d, (w, e)) in enumerate(zip(ids, result.drafts, paths))
             ]
             await supa.insert(client, "cards", cards, on_conflict="course_id,lemma")
         except SupaError as err:
@@ -199,6 +204,69 @@ async def process_lesson(
         "needs_translation": sum(1 for d in result.drafts if d.needs_translation),
         "skipped_known": result.skipped_known,
     }
+
+
+class Word(BaseModel):
+    id: uuid.UUID                                     # id будущей карточки — по нему называется файл звука
+    term: str = Field(min_length=1, max_length=500)
+    article: str | None = Field(default=None, max_length=10)
+    translate: bool = False                           # перевода в строке нет — подобрать
+
+
+class Words(BaseModel):
+    course_id: str
+    words: list[Word] = Field(min_length=1, max_length=50)
+
+
+@app.post("/words")
+async def describe_words(body: Words, authorization: str = Header(default="")):
+    token = authorization.removeprefix("Bearer ").strip()
+    if not token:
+        raise HTTPException(401, "Нужно войти в систему")
+    supa = Supa(SUPABASE_URL, SUPABASE_ANON_KEY, token)
+    async with make_client() as client:
+        course = await supa.course(client, body.course_id)
+        if not course:
+            raise HTTPException(404, "Курс не найден")
+        if course["type"] != "language":
+            raise HTTPException(400, "Перевод подбирается только в курсе иностранного языка")
+        lang, native = course["target_lang"], course["native_lang"]
+
+        def work():
+            out = []
+            for w in body.words:
+                info = describe_word(w.term, lang, native if native in NATIVE_LANGS else "ru", analyzer, dictionary())
+                if native not in NATIVE_LANGS:
+                    info.meaning = None
+                if not w.translate:  # слово с переводом остаётся как написано — добавляем только недостающее
+                    info.term, info.lemma, info.meaning = w.term, None, None
+                info.article = w.article or info.article
+                mp3 = None
+                try:
+                    mp3 = voices.synth_mp3(with_article(info.article, info.term), lang)
+                except Exception as err:
+                    log.warning("звук для %s: %s", info.term, err)
+                out.append((str(w.id), info, mp3))
+            return out
+
+        async with _busy:
+            done = await run_in_threadpool(work)
+        user = supa.user_id()
+        sem = asyncio.Semaphore(8)
+
+        async def up(card_id: str, mp3: bytes | None) -> str | None:
+            if not mp3 or not user:
+                return None
+            path = f"{user}/{course['id']}/{card_id}-word.mp3"
+            async with sem:
+                return path if await supa.upload(client, "audio", path, mp3) else None
+
+        paths = await asyncio.gather(*(up(i, mp3) for i, _, mp3 in done))
+    return {"words": [
+        {"id": i, "term": w.term, "lemma": w.lemma, "article": w.article, "transcription": w.transcription,
+         "meaning": w.meaning, "word_audio_path": path}
+        for (i, w, _), path in zip(done, paths)
+    ]}
 
 
 async def _none():
