@@ -203,6 +203,7 @@ async def process_lesson(
         "cards": len(cards),
         "needs_translation": sum(1 for d in result.drafts if d.needs_translation),
         "skipped_known": result.skipped_known,
+        "cut": result.cut,
     }
 
 

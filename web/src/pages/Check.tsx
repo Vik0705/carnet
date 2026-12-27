@@ -1,6 +1,6 @@
 // Э-5. Проверка карточек урока перед повторением (Ф-10, StR-7).
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { cancelLesson, confirmDrafts, getCourse, getLesson, listDrafts } from '../api/data';
 import { ErrorLine } from '../components/ui';
 import { playOrSpeak } from '../lib/speech';
@@ -18,6 +18,7 @@ interface Row {
 export default function Check() {
   const { id = '', lessonId = '' } = useParams();
   const navigate = useNavigate();
+  const cut = (useLocation().state as { cut?: number } | null)?.cut ?? 0;
   const [course, setCourse] = useState<Course | null>(null);
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -95,6 +96,11 @@ export default function Check() {
         </div>
       </div>
 
+      {cut > 0 && (
+        <div className="info-box">
+          В уроке слишком много новых слов: взяты первые {rows.length}, не вошло {cut}. Подтвердите эти карточки, затем загрузите тот же текст ещё раз как следующий урок: в него попадут оставшиеся слова.
+        </div>
+      )}
       {rows.length === 0 ? (
         <div className="empty">
           <p>В уроке нет непроверенных карточек.</p>

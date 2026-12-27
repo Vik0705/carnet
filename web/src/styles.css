@@ -277,3 +277,5 @@ textarea:disabled { opacity: 0.5; }
 .report-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .toolbar + .progress-box, .toolbar + .info-box { margin-bottom: 1rem; }
 @media (hover: none) { .kbd { display: none; } } /* на телефоне клавиш нет */
+.prompt-copy { margin: 0.6rem 0; }
+.prompt-text { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 16rem; overflow-y: auto; margin: 0; padding: 0.8rem; border: 1px solid var(--border); border-radius: 8px; color: var(--text); font: inherit; font-size: 0.85rem; }

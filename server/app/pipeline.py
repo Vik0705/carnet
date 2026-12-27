@@ -72,6 +72,7 @@ class Draft:
 class Result:
     drafts: list[Draft] = field(default_factory=list)
     skipped_known: int = 0
+    cut: int = 0  # новые слова сверх MAX_CARDS, не вошедшие в урок
     words_total: int = 0
 
 
@@ -162,6 +163,7 @@ def build_drafts(
         seen[key] = Draft(term=term, lemma=key, upos=tok.upos if tok else "X")
 
     result.words_total = len(unique_words)
+    result.cut = max(0, len(seen) - MAX_CARDS)
     for key, d in list(seen.items())[:MAX_CARDS]:
         entry = dictionary.lookup(lang, d.term, native, d.upos) if dictionary else None
         gloss = glossary.get(key)

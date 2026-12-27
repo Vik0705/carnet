@@ -12,7 +12,7 @@ export const SERVER_DOWN =
 
 export type ProcessResult =
   | { no_new_words: true; skipped_known: number }
-  | { lesson_id: string; cards: number; needs_translation: number; skipped_known: number };
+  | { lesson_id: string; cards: number; needs_translation: number; skipped_known: number; cut?: number };
 
 /** Отвечает ли сервер: true / false. */
 export async function serverAlive(timeoutMs = 6000): Promise<boolean> {

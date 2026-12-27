@@ -70,7 +70,7 @@ def test_lesson_becomes_draft_cards(api):
     r = post(client, text="Ils cherchent la gare.\nNous cherchons nos billets.")
     assert r.status_code == 200, r.text
     body = r.json()
-    assert body == {"lesson_id": "lesson-1", "cards": 3, "needs_translation": 0, "skipped_known": 0}
+    assert body == {"lesson_id": "lesson-1", "cards": 3, "needs_translation": 0, "skipped_known": 0, "cut": 0}
     cards = fake.inserted["cards"][0]
     assert [c["term"] for c in cards] == ["chercher", "gare", "billet"]
     assert cards[1]["article"] == "la" and cards[1]["meaning"] == "станция; вокзал"

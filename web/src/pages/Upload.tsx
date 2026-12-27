@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getCourse } from '../api/data';
 import { processLesson, serverAlive, serverConfigured, SERVER_DOWN } from '../api/server';
 import ListForm from '../components/ListForm';
+import SplitPrompt from '../components/SplitPrompt';
 import { ErrorLine } from '../components/ui';
 import { checkLessonInput } from '../lib/lessonInput';
 import type { Course } from '../lib/types';
@@ -54,7 +55,7 @@ export default function Upload() {
     try {
       const res = await processLesson(form, setStatus);
       if ('no_new_words' in res) setNoNew(res.skipped_known);
-      else navigate(`/course/${id}/lesson/${res.lesson_id}/check`);
+      else navigate(`/course/${id}/lesson/${res.lesson_id}/check`, { state: { cut: res.cut ?? 0 } });
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -125,8 +126,10 @@ export default function Upload() {
               <li><code>la gare | вокзал</code> — до трёх слов слева: перевод слова. Он важнее словаря, а слово попадёт в карточки, даже если его нет в тексте.</li>
               <li><code>Je vais à la gare. | Я иду на вокзал.</code> — фраза слева: перевод примера, он показывается на обороте карточки.</li>
               <li>Строки без «|» — обычный текст урока, перевод слов берётся из словаря Wiktionary.</li>
+              <li>За один урок создаётся не больше 200 карточек. Урок длиннее разделите на части.</li>
             </ul>
           </details>
+          <SplitPrompt />
 
           <div className="file-row">
             <label className="file-btn">

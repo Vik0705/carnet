@@ -73,3 +73,11 @@ def test_cue_range_for_example():
     from app.text import sentence_spans
     span = sentence_spans(lesson.text)[0]
     assert cue_range(lesson, span) == (1000, 3000)
+
+
+def test_words_over_limit_are_counted_and_come_next_time(analyzer, dictionary, monkeypatch):
+    monkeypatch.setattr("app.pipeline.MAX_CARDS", 5)
+    first = drafts(analyzer, dictionary)
+    assert (len(first.drafts), first.cut) == (5, 3)
+    rest = drafts(analyzer, dictionary, known={d.lemma for d in first.drafts})
+    assert terms(rest) == ["billet", "beaucoup", "voiture"] and rest.cut == 0
