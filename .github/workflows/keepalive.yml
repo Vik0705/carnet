@@ -1,18 +1,21 @@
 name: Supabase не засыпает
 
-# Бесплатный проект Supabase засыпает после недели без запросов.
-# Раз в 3 дня делаем один лёгкий запрос к базе. Данных он не видит: правила RLS не пускают без входа.
+# Бесплатный проект Supabase засыпает, если за неделю было мало запросов к базе.
+# Одного запроса в 3 дня не хватило, поэтому каждые 4 часа читаем по одному разу 5 таблиц (30 запросов в день).
+# Данных запросы не видят: правила RLS не пускают без входа.
 on:
   schedule:
-    - cron: '17 6 */3 * *'
+    - cron: '23 */4 * * *'
   workflow_dispatch:
 
 jobs:
   ping:
-    name: Запрос к базе
+    name: Запросы к базе
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -sS --fail -o /dev/null -w "Supabase ответил: HTTP %{http_code}\n" \
-            "${{ vars.VITE_SUPABASE_URL }}/rest/v1/courses?select=id&limit=1" \
-            -H "apikey: ${{ vars.VITE_SUPABASE_ANON_KEY }}"
+          for table in courses lessons cards reviews study_sessions; do
+            curl -sS --fail --retry 3 --retry-delay 10 -o /dev/null -w "$table: HTTP %{http_code}\n" \
+              "${{ vars.VITE_SUPABASE_URL }}/rest/v1/$table?select=id&limit=1" \
+              -H "apikey: ${{ vars.VITE_SUPABASE_ANON_KEY }}"
+          done
