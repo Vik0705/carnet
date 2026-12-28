@@ -9,10 +9,15 @@ from .nlp import StanzaAnalyzer
 
 DATA_DIR = os.environ.get("DATA_DIR", os.path.expanduser("~/data"))
 
-if __name__ == "__main__":
+
+def main(langs: list[str]) -> None:
     analyzer = StanzaAnalyzer(os.path.join(DATA_DIR, "stanza"))
     voices = Voices(DATA_DIR)
-    for lang in sys.argv[1:]:
+    for lang in langs:
         print(f"{lang}: модель…", flush=True)
         analyzer.ensure(lang)
         print(f"{lang}: голос {voices.ensure(lang)}", flush=True)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
